@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flower Love</title>
+
+<style>
+body{
+  margin:0;
+  background:#0b0f1a;
+  overflow:hidden;
+}
+canvas{display:block}
+
+#overlay{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,.85);
+  display:none;
+  align-items:center;
+  justify-content:center;
+  z-index:10;
+}
+#popup{
+  background:#111;
+  color:#ff9ecb;
+  padding:30px;
+  border-radius:18px;
+  text-align:center;
+  box-shadow:0 0 30px #ff9ecb;
+}
+button{
+  margin:10px;
+  padding:10px 28px;
+  font-size:1.1rem;
+  border:none;
+  border-radius:999px;
+  background:#ff9ecb;
+  cursor:pointer;
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="canvas"></canvas>
+
+<div id="overlay">
+  <div id="popup"></div>
+</div>
+
+<audio id="bgm" src="milkyway.mp3"></audio>
+
+<script>
+const canvas=document.getElementById("canvas");
+const ctx=canvas.getContext("2d");
+function resize(){
+  canvas.width=innerWidth;
+  canvas.height=innerHeight;
+}
+resize();
+addEventListener("resize",resize);
+
+let tiltX=0, tiltY=0;
+if(window.DeviceOrientationEvent){
+  addEventListener("deviceorientation",e=>{
+    tiltX=(e.gamma||0)/45;
+    tiltY=(e.beta||0)/45;
+  });
+}
+addEventListener("mousemove",e=>{
+  tiltX=(e.clientX/innerWidth-0.5)*2;
+  tiltY=(e.clientY/innerHeight-0.5)*2;
+});
+
+class Heart{
+  constructor(){this.reset();}
+  reset(){
+    this.x=Math.random()*canvas.width;
+    this.y=canvas.height+Math.random()*200;
+    this.vx=(Math.random()-.5)*0.4;
+    this.vy=Math.random()*3+2; 
+    this.size=Math.random()*6+4;
+    this.alpha=Math.random()*0.6+0.3;
+  }
+  draw(){
+    ctx.save();
+    ctx.globalAlpha=this.alpha;
+    ctx.fillStyle="#ff9ecb";
+    ctx.beginPath();
+    ctx.moveTo(this.x,this.y);
+    ctx.bezierCurveTo(
+      this.x-this.size,this.y-this.size,
+      this.x-this.size*2,this.y+this.size/2,
+      this.x,this.y+this.size*2
+    );
+    ctx.bezierCurveTo(
+      this.x+this.size*2,this.y+this.size/2,
+      this.x+this.size,this.y-this.size,
+      this.x,this.y
+    );
+    ctx.fill();
+    ctx.restore();
+  }
+  update(){
+    this.x+=this.vx+tiltX*2.5;
+    this.y-=this.vy+tiltY*2.5;
+    if(this.y<-30) this.reset();
+  }
+}
+const hearts=[...Array(50)].map(()=>new Heart());
+
+const particles=[];
+canvas.addEventListener("click",e=>{
+  for(let i=0;i<18;i++){
+    particles.push({
+      x:e.clientX,y:e.clientY,
+      vx:(Math.random()-.5)*5,
+      vy:(Math.random()-.5)*5,
+      life:40
+    });
+  }
+});
+function drawParticles(){
+  for(let i=particles.length-1;i>=0;i--){
+    const p=particles[i];
+    ctx.fillStyle="#ff9ecb";
+    ctx.globalAlpha=p.life/40;
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,3,0,Math.PI*2);
+    ctx.fill();
+    p.x+=p.vx;
+    p.y+=p.vy;
+    p.life--;
+    if(p.life<=0)particles.splice(i,1);
+  }
+  ctx.globalAlpha=1;
+}
+
+function drawFlower(x,y,size,angle){
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.rotate(angle);
+  ctx.shadowColor="#ffb6d5";
+  ctx.shadowBlur=20;
+  for(let i=0;i<5;i++){
+    ctx.rotate(Math.PI*2/5);
+    ctx.fillStyle="#ff9ecb";
+    ctx.beginPath();
+    ctx.ellipse(0,size/2,size/4,size/2,0,0,Math.PI*2);
+    ctx.fill();
+  }
+  ctx.fillStyle="#ffd966";
+  ctx.beginPath();
+  ctx.arc(0,0,size/6,0,Math.PI*2);
+  ctx.fill();
+  ctx.restore();
+}
+function drawBouquet(x,y,s){
+  ctx.strokeStyle="#6fbf73";
+  ctx.lineWidth=5;
+  ctx.beginPath();
+  ctx.moveTo(x-40,y+40); ctx.lineTo(x-10,y+130);
+  ctx.moveTo(x,y+30); ctx.lineTo(x,y+170);
+  ctx.moveTo(x+40,y+40); ctx.lineTo(x+10,y+130);
+  ctx.stroke();
+
+  drawFlower(x-40,y,60,s);
+  drawFlower(x+40,y,60,-s);
+  drawFlower(x,y-40,70,s*1.2);
+
+  ctx.fillStyle="#ff9ecb";
+  ctx.beginPath();
+  ctx.arc(x-14,y+140,11,0,Math.PI*2);
+  ctx.arc(x+14,y+140,11,0,Math.PI*2);
+  ctx.fill();
+}
+
+function drawLetter(x,y,g){
+  ctx.save();
+  ctx.shadowColor="#ff9ecb";
+  ctx.shadowBlur=g;
+  ctx.fillStyle="#fff";
+  ctx.fillRect(x,y,140,90);
+  ctx.strokeStyle="#ff9ecb";
+  ctx.strokeRect(x,y,140,90);
+  ctx.fillStyle="#ff9ecb";
+  ctx.font="bold 26px cursive";
+  ctx.textAlign="center";
+  ctx.fillText("luv 2",x+70,y+60);
+  ctx.restore();
+}
+
+const overlay=document.getElementById("overlay");
+const popup=document.getElementById("popup");
+const bgm=document.getElementById("bgm");
+let audioUnlocked = false;
+
+function showQuestion(){
+  popup.innerHTML=`
+    <div style="font-size:1.4rem">เป็นแฟนกันมั้ย 🤍</div>
+    <button onclick="accept()">เป็น</button>
+    <button onclick="runAway(this)">ไม่เป็น</button>
+  `;
+  overlay.style.display="flex";
+}
+function runAway(btn){
+  btn.style.position="absolute";
+  btn.style.left=Math.random()*200+"px";
+  btn.style.top=Math.random()*200+"px";
+}
+function accept(){
+  bgm.currentTime=140; 
+  bgm.play();          
+  popup.innerHTML=`อยู่ด้วยกันนานๆเรยน้า<br>คุณแฟนน 🤍`;
+}
+overlay.onclick=e=>{
+  if(e.target===overlay)overlay.style.display="none";
+};
+
+canvas.addEventListener("click",e=>{
+  const lx=canvas.width/2+40;
+  const ly=canvas.height/2-20;
+  if(e.clientX>lx && e.clientX<lx+140 && e.clientY>ly && e.clientY<ly+90){
+    showQuestion();
+  }
+});
+
+let glow=10,up=true,sway=0;
+function animate(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  hearts.forEach(h=>{h.draw();h.update();});
+  drawParticles();
+
+  glow+=up?0.3:-0.3;
+  if(glow>25||glow<10)up=!up;
+  sway+=tiltX*0.05;
+
+  drawBouquet(canvas.width/2-80,canvas.height/2,sway);
+  drawLetter(canvas.width/2+40,canvas.height/2-20,glow);
+
+  requestAnimationFrame(animate);
+}
+animate();
+</script>
+
+</body>
+</html>
